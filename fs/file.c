@@ -18,6 +18,8 @@
 #include <linux/bitops.h>
 #include <linux/spinlock.h>
 #include <linux/rcupdate.h>
+#include <uapi/linux/close_range.h>
+#include <linux/bitmap.h>
 
 unsigned int sysctl_nr_open __read_mostly = 1024*1024;
 unsigned int sysctl_nr_open_min = BITS_PER_LONG;
@@ -1077,3 +1079,98 @@ int iterate_fd(struct files_struct *files, unsigned n,
 	return res;
 }
 EXPORT_SYMBOL(iterate_fd);
+
+static void __range_cloexec(struct files_struct *cur_fds, unsigned int fd,
+			    unsigned int max_fd)
+{
+	struct fdtable *fdt;
+
+	spin_lock(&cur_fds->file_lock);
+	fdt = files_fdtable(cur_fds);
+	if (max_fd >= fdt->max_fds)
+		max_fd = fdt->max_fds - 1;
+	bitmap_set(fdt->close_on_exec, fd, max_fd - fd + 1);
+	spin_unlock(&cur_fds->file_lock);
+}
+
+static struct file *__range_pick_file(struct files_struct *files, unsigned int fd)
+{
+	struct file *file;
+	struct fdtable *fdt;
+
+	spin_lock(&files->file_lock);
+	fdt = files_fdtable(files);
+	if (fd >= fdt->max_fds) {
+		file = NULL;
+	} else {
+		file = fdt->fd[fd];
+		if (file) {
+			rcu_assign_pointer(fdt->fd[fd], NULL);
+			__put_unused_fd(files, fd);
+		}
+	}
+	spin_unlock(&files->file_lock);
+	return file;
+}
+
+static void __range_close(struct files_struct *cur_fds, unsigned int fd,
+			  unsigned int max_fd)
+{
+	while (fd <= max_fd) {
+		struct file *file;
+
+		file = __range_pick_file(cur_fds, fd++);
+		if (!file)
+			continue;
+
+		filp_close(file, cur_fds);
+		cond_resched();
+	}
+}
+
+/**
+ * __close_range() - Close or mark close-on-exec a range of file descriptors.
+ *
+ * Backport of the close_range() syscall (Linux 5.9) with the
+ * CLOSE_RANGE_CLOEXEC flag (Linux 5.11). The CLOSE_RANGE_UNSHARE flag is
+ * not supported by this backport: 5.4's unshare_fd() is a static helper in
+ * kernel/fork.c and no in-tree caller uses the flag (bionic only passes
+ * CLOSE_RANGE_CLOEXEC), so the flag is reported as -EINVAL.
+ */
+int __close_range(unsigned fd, unsigned max_fd, unsigned int flags)
+{
+	unsigned int cur_max;
+	struct task_struct *me = current;
+	struct files_struct *cur_fds = me->files;
+
+	if (flags & ~(CLOSE_RANGE_UNSHARE | CLOSE_RANGE_CLOEXEC))
+		return -EINVAL;
+
+	if (fd > max_fd)
+		return -EINVAL;
+
+	if (flags & CLOSE_RANGE_UNSHARE)
+		return -EINVAL;
+
+	rcu_read_lock();
+	cur_max = files_fdtable(cur_fds)->max_fds;
+	rcu_read_unlock();
+
+	/* cap to last valid index into fdtable */
+	cur_max--;
+
+	max_fd = min(max_fd, cur_max);
+
+	if (flags & CLOSE_RANGE_CLOEXEC)
+		__range_cloexec(cur_fds, fd, max_fd);
+	else
+		__range_close(cur_fds, fd, max_fd);
+
+	return 0;
+}
+
+SYSCALL_DEFINE3(close_range, unsigned int, fd, unsigned int, max_fd,
+		unsigned int, flags)
+{
+	return __close_range(fd, max_fd, flags);
+}
