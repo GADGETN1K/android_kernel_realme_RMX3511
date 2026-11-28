@@ -316,7 +316,7 @@ static int sc27xx_typec_connect(struct sc27xx_typec *sc, u32 status)
 		break;
 	case SC27XX_ATTACHED_SRC:
 		sc->pre_state = SC27XX_ATTACHED_SRC;
-		if (!IS_ERR(sc->gpiod) && gpiod_get_value(sc->gpiod))
+		if (!IS_ERR(sc->gpiod) && gpiod_get_value_cansleep(sc->gpiod))
 			return 0;
 		extcon_set_state_sync(sc->edev, EXTCON_USB_HOST, true);
 		break;
@@ -371,7 +371,8 @@ static int sc27xx_typec_connect(struct sc27xx_typec *sc, u32 status)
 
 static void sc27xx_typec_disconnect(struct sc27xx_typec *sc, u32 status)
 {
-	typec_unregister_partner(sc->partner);
+	if (sc->partner)
+		typec_unregister_partner(sc->partner);
 	sc->partner = NULL;
 	typec_set_pwr_opmode(sc->port, TYPEC_PWR_MODE_USB);
 	typec_set_pwr_role(sc->port, TYPEC_SINK);
