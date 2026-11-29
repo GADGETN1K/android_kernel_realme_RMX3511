@@ -1,3 +1,4 @@
+subdir-ccflags-y += -Wno-error
 #
 # akm09911.ko
 #

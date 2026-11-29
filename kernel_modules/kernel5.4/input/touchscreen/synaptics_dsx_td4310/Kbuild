@@ -1,3 +1,4 @@
+subdir-ccflags-y += -Wno-error
 #
 # synaptics_dsx_td4310.ko
 #

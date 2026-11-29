@@ -1,3 +1,4 @@
+subdir-ccflags-y += -Wno-error
 #
 # ssl_ssd20xx.ko
 #

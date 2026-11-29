@@ -1,3 +1,4 @@
+subdir-ccflags-y += -Wno-error
 #
 # sunwave_sw9058g_fp.ko
 #

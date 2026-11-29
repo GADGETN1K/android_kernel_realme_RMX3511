@@ -1,3 +1,4 @@
+subdir-ccflags-y += -Wno-error
 #
 # focaltech_ft8756_spi_ts.ko
 #
