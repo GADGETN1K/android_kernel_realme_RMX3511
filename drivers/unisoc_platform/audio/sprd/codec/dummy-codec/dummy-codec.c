@@ -91,7 +91,7 @@ static struct platform_driver sprd_dummy_driver = {
 
 static struct platform_device *sprd_dummy_dev;
 
-int __init sprd_dummy_playback_codec_init(void)
+static int __init sprd_dummy_playback_codec_init(void)
 {
 	int ret;
 
@@ -107,14 +107,27 @@ int __init sprd_dummy_playback_codec_init(void)
 	return ret;
 }
 
-void __exit sprd_dummy_playback_codec_exit(void)
+static void __exit sprd_dummy_playback_codec_exit(void)
 {
 	platform_device_unregister(sprd_dummy_dev);
 	platform_driver_unregister(&sprd_dummy_driver);
 }
 
+#ifdef MODULE
+/* Clang 22 can omit the CFI jump table entry for a module init alias. */
+int __init init_module(void)
+{
+	return sprd_dummy_playback_codec_init();
+}
+
+void __exit cleanup_module(void)
+{
+	sprd_dummy_playback_codec_exit();
+}
+#else
 module_init(sprd_dummy_playback_codec_init);
 module_exit(sprd_dummy_playback_codec_exit);
+#endif
 
 MODULE_DESCRIPTION("Dummy Playback ALSA SoC Codec Driver");
 MODULE_AUTHOR("Peng Lee <peng.lee@spreadtrum.com>");
