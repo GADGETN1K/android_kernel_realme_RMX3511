@@ -350,7 +350,7 @@ void __exit mmsys_dvfs_exit(void) {
 
 #ifndef KO_DEFINE
 
-int __init mmsys_module_init(void) {
+static int __init mmsys_module_init(void) {
     int ret = MM_DVFS_SUCCESS;
 
     pr_err("enter mmsys_moudule_init \n");
@@ -368,7 +368,7 @@ int __init mmsys_module_init(void) {
     return ret;
 }
 
-void __exit mmsys_module_exit(void) {
+static void __exit mmsys_module_exit(void) {
     pr_err("enter mmsys_moudule_exit \n");
     fd_dvfs_exit();
     cpp_dvfs_exit();
@@ -382,8 +382,21 @@ void __exit mmsys_module_exit(void) {
     pr_err("end mmsys_moudule_exit \n");
 }
 
+#ifdef MODULE
+/* Clang 22 can omit the CFI jump table entry for a module init alias. */
+int __init init_module(void)
+{
+    return mmsys_module_init();
+}
+
+void __exit cleanup_module(void)
+{
+    mmsys_module_exit();
+}
+#else
 module_init(mmsys_module_init);
 module_exit(mmsys_module_exit);
+#endif
 
 MODULE_LICENSE("GPL v2");
 MODULE_DESCRIPTION("Sprd mmsys devfreq driver");
