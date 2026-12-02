@@ -171,7 +171,9 @@ static long ksu_handle_execve_sucompat_common(const char __user **filename_user,
 	if (!ksu_is_allow_uid_for_current(current_uid().val))
 		goto do_orig_execve;
 
-	if (get_user(fn_addr, filename_user))
+        /* The caller passes a kernel register slot holding a user pointer. */
+        fn_addr = READ_ONCE(*filename_user);
+        if (!fn_addr)
 		goto do_orig_execve;
 
 	addr = untagged_addr((unsigned long)fn_addr);
