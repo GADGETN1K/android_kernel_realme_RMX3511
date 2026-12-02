@@ -23,8 +23,6 @@ extern struct spi_driver cts_spi_driver;
 
 #include "cts_core.h"
 
-extern int cts_driver_init(void);
-extern void cts_driver_exit(void);
 extern int cts_driver_probe(struct device *device, enum cts_bus_type bus_type);
 extern int cts_driver_remove(struct device *device);
 extern int cts_driver_suspend(struct chipone_ts_data *cts_data);

@@ -765,7 +765,7 @@ const struct of_device_id cts_driver_of_match_table[] = {
 MODULE_DEVICE_TABLE(of, cts_driver_of_match_table);
 #endif /* CONFIG_CTS_OF */
 
-int cts_driver_init(void)
+static int __init cts_driver_init(void)
 {
     int ret = 0;
     get_lcd_name();
@@ -806,7 +806,7 @@ int cts_driver_init(void)
     return 0;
 }
 
-void cts_driver_exit(void)
+static void __exit cts_driver_exit(void)
 {
     cts_info("Exit");
 
@@ -821,8 +821,21 @@ void cts_driver_exit(void)
 #endif /* CONFIG_CTS_SPI_HOST */
 }
 
+#ifdef MODULE
+/* Clang 22 can omit the CFI jump table entry for a module init alias. */
+int __init init_module(void)
+{
+    return cts_driver_init();
+}
+
+void __exit cleanup_module(void)
+{
+    cts_driver_exit();
+}
+#else
 module_init(cts_driver_init);
 module_exit(cts_driver_exit);
+#endif
 
 MODULE_DESCRIPTION("Chipone TDDI touchscreen Driver for QualComm platform");
 MODULE_VERSION(CFG_CTS_DRIVER_VERSION);
