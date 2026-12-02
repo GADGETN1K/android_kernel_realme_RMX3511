@@ -1270,7 +1270,7 @@ struct mchn_ops_t fm_rx_ops = {
     .pop_link = fm_rx_cback,
 };
 
-int __init init_fm_driver(void) {
+static int __init init_fm_driver(void) {
     int ret = 0;
     struct fm_rds_data *fm_rds_info;
     fmdev = kzalloc(sizeof(struct fmdrv_ops), GFP_KERNEL);
@@ -1316,7 +1316,7 @@ int __init init_fm_driver(void) {
     return ret;
 }
 
-void __exit exit_fm_driver(void) {
+static void __exit exit_fm_driver(void) {
     fm_device_exit_driver();
     sprdwcn_bus_chn_deinit(&fm_tx_ops);
     sprdwcn_bus_chn_deinit(&fm_rx_ops);
@@ -1330,8 +1330,21 @@ void __exit exit_fm_driver(void) {
     fmdev = NULL;
 }
 
+#ifdef MODULE
+/* Clang 22 can omit the CFI jump table entry for a module init alias. */
+int __init init_module(void)
+{
+    return init_fm_driver();
+}
+
+void __exit cleanup_module(void)
+{
+    exit_fm_driver();
+}
+#else
 module_init(init_fm_driver);
 module_exit(exit_fm_driver);
+#endif
 MODULE_DESCRIPTION(DRIVER_DESC);
 MODULE_AUTHOR(DRIVER_AUTHOR);
 MODULE_LICENSE("GPL");
